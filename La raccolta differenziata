@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gioco Raccolta Differenziata</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: linear-gradient(to right, #e3f2fd, #e8f5e9);
+      margin: 0;
+      padding: 20px;
+    }
+    h1 {
+      text-align: center;
+      color: #2e7d32;
+    }
+    .game-container {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      margin-top: 20px;
+    }
+    .waste-items, .containers {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: center;
+    }
+    .waste-item {
+      padding: 10px 15px;
+      background: #fff;
+      border: 2px solid #ccc;
+      border-radius: 8px;
+      cursor: grab;
+      transition: transform 0.2s;
+    }
+    .waste-item.matched {
+      background: #c8e6c9;
+      border-color: #2e7d32;
+      cursor: default;
+    }
+    .drop-zone {
+      flex: 1 1 40%;
+      min-width: 120px;
+      padding: 20px;
+      border: 2px dashed #aaa;
+      border-radius: 8px;
+      text-align: center;
+      background: #fafafa;
+      transition: background 0.3s, transform 0.3s;
+    }
+    .drop-zone.correct {
+      background: #c8e6c9;
+      border-color: #2e7d32;
+      transform: scale(1.05);
+    }
+    .drop-zone.wrong {
+      background: #ffcdd2;
+      border-color: #c62828;
+      transform: scale(1.05);
+    }
+    .scoreboard {
+      text-align: center;
+      margin-top: 20px;
+    }
+    .buttons {
+      text-align: center;
+      margin-top: 20px;
+    }
+    button {
+      padding: 10px 15px;
+      margin: 5px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    #hint-btn { background: #ffca28; }
+    #reset-btn { background: #29b6f6; }
+    #info-btn { background: #ab47bc; color: #fff; }
+    #celebration {
+      display: none;
+      text-align: center;
+      font-size: 1.5em;
+      color: #2e7d32;
+      margin-top: 20px;
+    }
+    #hint-display {
+      display: none;
+      text-align: center;
+      margin-top: 10px;
+      background: #fffde7;
+      padding: 10px;
+      border-radius: 6px;
+      border: 1px solid #fbc02d;
+    }
+    #info-panel {
+      display: none;
+      margin-top: 20px;
+      background: #f3e5f5;
+      padding: 15px;
+      border-radius: 8px;
+    }
+    .confetti {
+      position: fixed;
+      width: 10px;
+      height: 10px;
+      background-color: red;
+      top: -10px;
+      animation: fall linear forwards;
+    }
+    @keyframes fall {
+      to { transform: translateY(100vh) rotate(360deg); }
+    }
+  </style>
+</head>
+<body>
+  <h1>♻️ Gioco della Raccolta Differenziata</h1>
+  <div class="game-container">
+    <div class="waste-items" id="waste-items"></div>
+    <div class="containers" id="containers"></div>
+  </div>
+  <div class="scoreboard">
+    <p>Oggetti corretti: <span id="matches">0</span></p>
+    <p>Suggerimenti usati: <span id="hints-used">0</span></p>
+    <p>Accuratezza: <span id="accuracy">100</span>%</p>
+  </div>
+  <div class="buttons">
+    <button id="hint-btn">💡 Suggerimento</button>
+    <button id="reset-btn">🔄 Ricomincia</button>
+    <button id="info-btn">ℹ️ Principi Design</button>
+  </div>
+  <div id="hint-display"></div>
+  <div id="celebration">🎉 Complimenti, hai differenziato tutti i rifiuti! 🎉</div>
+  <div id="info-panel">
+    <h3>Principi di Visual Design nella didattica</h3>
+    <ul>
+      <li><b>Allineamento</b>: Ogni contenitore è ben posizionato, ordinato e coerente.</li>
+      <li><b>Contrasto</b>: Colori e forme aiutano a distinguere elementi diversi.</li>
+      <li><b>Raggruppamento</b>: Oggetti simili vengono associati allo stesso contenitore.</li>
+      <li><b>Feedback</b>: Colori e animazioni segnalano se la scelta è corretta o meno.</li>
+      <li><b>Gerarchia</b>: Le informazioni più importanti (punteggio e regole) sono evidenziate.</li>
+    </ul>
+  </div>
+  <script>
+    class WasteManagementGame {
+      constructor() {
+        this.wasteItems = [
+          { name: "Bottiglia di plastica", type: "plastic" },
+          { name: "Giornale", type: "paper" },
+          { name: "Bottiglia di vetro", type: "glass" },
+          { name: "Bucce di banana", type: "organic" },
+          { name: "Lattina", type: "plastic" },
+          { name: "Scatola di cartone", type: "paper" },
+          { name: "Lampadina", type: "hazardous" },
+          { name: "Avanzi di cibo", type: "organic" },
+          { name: "Piatto rotto", type: "general" }
+        ];
+        this.containers = [
+          { name: "Plastica", type: "plastic" },
+          { name: "Carta", type: "paper" },
+          { name: "Vetro", type: "glass" },
+          { name: "Organico", type: "organic" },
+          { name: "Indifferenziato", type: "general" },
+          { name: "Rifiuti pericolosi", type: "hazardous" }
+        ];
+        this.hints = {
+          plastic: "Bottiglie e contenitori di plastica.",
+          paper: "Quaderni, giornali, scatole di cartone.",
+          glass: "Bottiglie, vasetti, barattoli di vetro.",
+          organic: "Bucce, avanzi di frutta e verdura.",
+          general: "Oggetti rotti non riciclabili.",
+          hazardous: "Pile, lampadine e materiali tossici."
+        };
+        this.matches = 0;
+        this.hintsUsed = 0;
+        this.attempts = 0;
+        this.init();
+      }
+
+      init() {
+        this.renderWasteItems();
+        this.renderContainers();
+        this.attachEventListeners();
+      }
+
+      renderWasteItems() {
+        const container = document.getElementById("waste-items");
+        container.innerHTML = "";
+        this.wasteItems.forEach((item, index) => {
+          const div = document.createElement("div");
+          div.classList.add("waste-item");
+          div.textContent = item.name;
+          div.setAttribute("draggable", "true");
+          div.dataset.type = item.type;
+          div.dataset.index = index;
+          container.appendChild(div);
+        });
+      }
+
+      renderContainers() {
+        const containerDiv = document.getElementById("containers");
+        containerDiv.innerHTML = "";
+        this.containers.forEach(container => {
+          const zone = document.createElement("div");
+          zone.classList.add("drop-zone");
+          zone.dataset.container = container.type;
+          zone.textContent = `Trascina qui ${container.name}`;
+          containerDiv.appendChild(zone);
+        });
+      }
+
+      attachEventListeners() {
+        document.querySelectorAll(".waste-item").forEach(item => {
+          item.addEventListener("dragstart", e => {
+            e.dataTransfer.setData("type", item.dataset.type);
+            e.dataTransfer.setData("index", item.dataset.index);
+          });
+        });
+
+        document.querySelectorAll(".drop-zone").forEach(zone => {
+          zone.addEventListener("dragover", e => e.preventDefault());
+          zone.addEventListener("drop", e => this.handleDrop(e, zone));
+        });
+
+        document.getElementById("hint-btn").addEventListener("click", () => this.showHint());
+        document.getElementById("reset-btn").addEventListener("click", () => this.resetGame());
+        document.getElementById("info-btn").addEventListener("click", () => this.toggleInfo());
+      }
+
+      handleDrop(e, target) {
+        e.preventDefault();
+        const type = e.dataTransfer.getData("type");
+        const index = e.dataTransfer.getData("index");
+        const item = document.querySelector(`.waste-item[data-index='${index}']`);
+        this.attempts++;
+        if (target.dataset.container === type) {
+          item.classList.add("matched");
+          item.setAttribute("draggable", "false");
+          this.matches++;
+          this.showMatchAnimation(target);
+          if (this.matches === this.wasteItems.length) this.showCelebration();
+        } else {
+          this.showErrorAnimation(target);
+        }
+        this.updateScore();
+      }
+
+      showMatchAnimation(target) {
+        target.style.transform = "scale(1.1)";
+        setTimeout(() => target.style.transform = "scale(1)", 300);
+      }
+
+      showErrorAnimation(target) {
+        target.classList.add("wrong");
+        setTimeout(() => target.classList.remove("wrong"), 600);
+      }
+
+      showHint() {
+        const types = Object.keys(this.hints);
+        const randomType = types[Math.floor(Math.random() * types.length)];
+        const hintText = this.hints[randomType];
+        const hintDisplay = document.getElementById("hint-display");
+        hintDisplay.innerHTML = `<strong>💡 Suggerimento (${randomType.toUpperCase()}):</strong> ${hintText}`;
+        hintDisplay.style.display = "block";
+        this.hintsUsed++;
+        this.updateScore();
+      }
+
+      toggleInfo() {
+        const panel = document.getElementById("info-panel");
+        panel.style.display = (panel.style.display === "block") ? "none" : "block";
+      }
+
+      resetGame() {
+        this.matches = 0;
+        this.hintsUsed = 0;
+        this.attempts = 0;
+        this.updateScore();
+        this.renderWasteItems();
+        this.attachEventListeners();
+        document.getElementById("hint-display").style.display = "none";
+        document.getElementById("info-panel").style.display = "none";
+        document.getElementById("celebration").style.display = "none";
+      }
+
+      updateScore() {
+        document.getElementById("matches").textContent = this.matches;
+        document.getElementById("hints-used").textContent = this.hintsUsed;
+        const accuracy = this.attempts > 0 ? Math.round((this.matches / this.attempts) * 100) : 100;
+        document.getElementById("accuracy").textContent = accuracy;
+      }
+
+      showCelebration() {
+        const celebration = document.getElementById("celebration");
+        celebration.style.display = "block";
+        for (let i = 0; i < 40; i++) {
+          const confetti = document.createElement("div");
+          confetti.classList.add("confetti");
+          confetti.style.left = Math.random() * 100 + "vw";
+          confetti.style.backgroundColor = `hsl(${Math.random() * 360}, 70%, 60%)`;
+          confetti.style.animationDuration = (Math.random() * 2 + 3) + "s";
+          document.body.appendChild(confetti);
+          setTimeout(() => confetti.remove(), 5000);
+        }
+      }
+    }
+
+    new WasteManagementGame();
+  </script>
+</body>
+</html>
